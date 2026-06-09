@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TechDesk ISP — Operations Tracker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#F4F3EF; --surface:#FFF; --surface2:#F1EFE8;
+  --text:#1A1A18; --muted:#5A5A55; --hint:#9A9990;
+  --border:rgba(60,60,50,.12); --border2:rgba(60,60,50,.22);
+  --accent:#E8593C; --accent-d:#993C1D; --accent-l:#FAECE7;
+  --success-bg:#EAF3DE; --success-txt:#3B6D11;
+  --warn-bg:#FAEEDA;   --warn-txt:#854F0B;
+  --danger-bg:#FCEBEB; --danger-txt:#A32D2D;
+  --info-bg:#E6F1FB;   --info-txt:#185FA5;
+  --r:8px; --rl:12px; --sh:0 1px 3px rgba(0,0,0,.07),0 0 0 .5px rgba(0,0,0,.06);
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1A1A18; --surface:#242422; --surface2:#2C2C2A;
+  --text:#E8E6DC; --muted:#9A9890; --hint:#6A6862;
+  --border:rgba(255,255,245,.08); --border2:rgba(255,255,245,.15);
+  --accent:#F07055; --accent-d:#E8593C; --accent-l:#4A1B0C;
+  --success-bg:#173404; --success-txt:#C0DD97;
+  --warn-bg:#412402;   --warn-txt:#FAC775;
+  --danger-bg:#501313; --danger-txt:#F7C1C1;
+  --info-bg:#042C53;   --info-txt:#B5D4F4;
+}}
+html,body{height:100%;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+#app{min-height:100vh;display:flex;flex-direction:column}
+
+/* CONFIG BANNER */
+.cfg-banner{background:var(--warn-bg);color:var(--warn-txt);padding:10px 16px;font-size:12px;text-align:center;border-bottom:.5px solid rgba(133,79,11,.25)}
+.cfg-banner a{color:var(--warn-txt);font-weight:600}
+
+/* LOGIN */
+.login-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+.login-card{background:var(--surface);border:.5px solid var(--border2);border-radius:var(--rl);padding:2rem;width:100%;max-width:380px;box-shadow:var(--sh)}
+.brand{display:flex;align-items:center;gap:11px;margin-bottom:2rem}
+.brand-icon{width:40px;height:40px;background:var(--accent);border-radius:var(--r);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.brand-icon i{color:#fff;font-size:22px}
+.brand-name{font-size:17px;font-weight:600;letter-spacing:-.3px}
+.brand-sub{font-size:12px;color:var(--muted)}
+.login-h{font-size:20px;font-weight:600;margin-bottom:.25rem}
+.login-s{font-size:13px;color:var(--muted);margin-bottom:1.5rem}
+.field{margin-bottom:1rem}
+.field label{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;padding:9px 11px;border:.5px solid var(--border2);border-radius:var(--r);background:var(--surface2);color:var(--text);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,89,60,.12)}
+.field textarea{resize:vertical;min-height:70px}
+.btn-primary{width:100%;padding:10px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .15s}
+.btn-primary:hover{background:var(--accent-d)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.err{background:var(--danger-bg);color:var(--danger-txt);border-radius:var(--r);padding:8px 11px;font-size:12px;margin-bottom:.75rem;display:flex;align-items:center;gap:6px}
+.info-box{background:var(--info-bg);color:var(--info-txt);border-radius:var(--r);padding:10px 12px;margin-top:1rem;font-size:12px;line-height:1.7}
+.info-box strong{font-weight:600}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:.5px solid var(--border2);padding:0 1.25rem;display:flex;align-items:center;justify-content:space-between;height:54px;flex-shrink:0;position:sticky;top:0;z-index:10}
+.tb-brand{display:flex;align-items:center;gap:10px}
+.tb-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.tb-icon i{color:#fff;font-size:17px}
+.tb-name{font-size:15px;font-weight:600}
+.tb-right{display:flex;align-items:center;gap:10px}
+.live-dot{width:7px;height:7px;background:#639922;border-radius:50%;display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.user-chip{background:var(--surface2);border:.5px solid var(--border);border-radius:20px;padding:4px 11px 4px 7px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.user-role{font-size:11px;color:var(--hint)}
+.btn-sm{padding:5px 11px;border:.5px solid var(--border2);border-radius:var(--r);background:transparent;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;transition:background .15s}
+.btn-sm:hover{background:var(--surface2);color:var(--text)}
+
+/* NAV */
+.nav{background:var(--surface);border-bottom:.5px solid var(--border2);display:flex;padding:0 1.25rem;gap:2px;overflow-x:auto}
+.nav::-webkit-scrollbar{display:none}
+.nav-item{padding:11px 14px;font-size:13px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:7px;white-space:nowrap;transition:color .15s;user-select:none}
+.nav-item:hover{color:var(--text)}
+.nav-item.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:500}
+.n-badge{background:var(--accent);color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:600;min-width:18px;text-align:center}
+
+/* MAIN */
+.main{padding:1.25rem;flex:1;max-width:1100px;width:100%;margin:0 auto}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.25rem}
+.stat{background:var(--surface2);border-radius:var(--r);padding:14px 16px}
+.stat-lbl{font-size:11px;color:var(--muted);font-weight:500;margin-bottom:6px}
+.stat-num{font-size:28px;font-weight:600;line-height:1;margin-bottom:3px}
+.stat-inf{font-size:11px;color:var(--hint)}
+.c-orange{color:var(--accent)} .c-green{color:var(--success-txt)}
+.c-amber{color:var(--warn-txt)} .c-red{color:var(--danger-txt)}
+
+/* PROGRESS */
+.prog-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.25rem}
+.prog-card{background:var(--surface);border:.5px solid var(--border2);border-radius:var(--r);padding:14px 16px}
+.prog-lbl{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500}
+.prog-pct{font-size:22px;font-weight:600;margin-bottom:6px}
+.prog-bar{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:5px}
+.prog-fill{height:100%;border-radius:3px;transition:width .4s ease}
+.pf-orange{background:var(--accent)} .pf-green{background:var(--success-txt)}
+.prog-sub{font-size:11px;color:var(--hint)}
+
+/* OVERVIEW */
+.ov-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.ov-card{background:var(--surface);border:.5px solid var(--border2);border-radius:var(--rl);padding:1rem}
+.ov-title{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:.75rem;display:flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:.3px}
+.ov-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:.5px solid var(--border);gap:8px}
+.ov-row:last-child{border-bottom:none}
+.ov-name{font-size:13px;font-weight:500}
+.ov-sub{font-size:11px;color:var(--hint);margin-top:1px}
+.view-all{display:block;width:100%;padding:7px;border:.5px solid var(--border2);border-radius:var(--r);background:transparent;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;margin-top:10px;transition:background .15s;text-align:center}
+.view-all:hover{background:var(--surface2);color:var(--text)}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;gap:10px;flex-wrap:wrap}
+.tbl-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sw{position:relative}
+.sw i{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--hint);font-size:15px;pointer-events:none}
+.si{padding:7px 10px 7px 31px;border:.5px solid var(--border2);border-radius:var(--r);background:var(--surface);color:var(--text);font-size:13px;font-family:inherit;width:210px;outline:none;transition:border-color .15s}
+.si:focus{border-color:var(--accent)}
+.sel{padding:7px 10px;border:.5px solid var(--border2);border-radius:var(--r);background:var(--surface);color:var(--text);font-size:12px;font-family:inherit;outline:none;cursor:pointer}
+.btn-add{padding:7px 15px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;transition:background .15s;white-space:nowrap}
+.btn-add:hover{background:var(--accent-d)}
+
+/* TABLE */
+.tbl-wrap{background:var(--surface);border:.5px solid var(--border2);border-radius:var(--rl);overflow:hidden;box-shadow:var(--sh)}
+table{width:100%;border-collapse:collapse}
+thead th{padding:10px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--muted);border-bottom:.5px solid var(--border2);background:var(--surface2);letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}
+tbody td{padding:11px 12px;font-size:13px;border-bottom:.5px solid var(--border);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--surface2)}
+.cn{font-weight:500;margin-bottom:1px} .cs{font-size:11px;color:var(--hint)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:10px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-pending{background:var(--warn-bg);color:var(--warn-txt)}
+.b-inprogress{background:var(--info-bg);color:var(--info-txt)}
+.b-done{background:var(--success-bg);color:var(--success-txt)}
+.b-cancelled{background:var(--surface2);color:var(--muted);border:.5px solid var(--border2)}
+.tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:11px;background:var(--surface2);border:.5px solid var(--border);color:var(--muted)}
+
+/* ACTIONS */
+.acts{display:flex;gap:4px;flex-wrap:wrap}
+.btn-a{padding:4px 9px;border:.5px solid var(--border);border-radius:6px;background:transparent;color:var(--muted);font-size:11px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:3px;transition:background .12s,color .12s;white-space:nowrap}
+.btn-a:hover{background:var(--surface2);color:var(--text)}
+.btn-done{color:var(--success-txt);border-color:rgba(59,109,17,.3)}
+.btn-done:hover{background:var(--success-bg)}
+.btn-del{color:var(--danger-txt)}
+.btn-del:hover{background:var(--danger-bg)}
+
+/* EMPTY / LOADING */
+.empty{padding:3.5rem 1rem;text-align:center;color:var(--hint)}
+.empty i{font-size:36px;margin-bottom:10px;display:block}
+.loading{padding:3rem;text-align:center;color:var(--hint);font-size:13px}
+.spin{display:inline-block;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:1rem;backdrop-filter:blur(2px)}
+.modal-box{background:var(--surface);border-radius:var(--rl);padding:1.5rem;width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border:.5px solid var(--border2);box-shadow:0 8px 32px rgba(0,0,0,.18)}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.modal-ttl{font-size:16px;font-weight:600}
+.modal-x{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1;padding:2px;border-radius:4px}
+.modal-x:hover{color:var(--text);background:var(--surface2)}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-ftr{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem;padding-top:1rem;border-top:.5px solid var(--border)}
+.btn-cancel{padding:8px 16px;border:.5px solid var(--border2);border-radius:var(--r);background:transparent;color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;transition:background .15s}
+.btn-cancel:hover{background:var(--surface2)}
+.btn-save{padding:8px 20px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .15s}
+.btn-save:hover{background:var(--accent-d)}
+.btn-save:disabled{opacity:.5;cursor:not-allowed}
+
+/* TOAST */
+.toast-wrap{position:fixed;bottom:1.25rem;right:1.25rem;z-index:200;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{background:var(--surface);border:.5px solid var(--border2);border-radius:var(--r);padding:10px 14px;font-size:13px;box-shadow:var(--sh);display:flex;align-items:center;gap:8px;animation:slide-in .25s ease;pointer-events:auto}
+@keyframes slide-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.toast.success{border-left:3px solid var(--success-txt)}
+.toast.error  {border-left:3px solid var(--danger-txt)}
+
+@media(max-width:640px){
+  .ov-grid,.prog-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .hide-sm{display:none!important}
+  .si{width:150px}
+  .main{padding:1rem}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  ⚙️  CONFIGURATION  — fill in your Supabase credentials
+//  Get these from: supabase.com → your project → Settings → API
+// ══════════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+const SUPABASE_KEY = 'YOUR_ANON_PUBLIC_KEY';
+// ══════════════════════════════════════════════════════════
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const PACKAGES = ['Fiber 20 Mbps','Fiber 50 Mbps','Fiber 100 Mbps','Business 200 Mbps','Business 500 Mbps'];
+const TYPES    = ['Connectivity','Performance','Hardware','Configuration','Billing','Other'];
+const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT');
+
+// ── STATE ────────────────────────────────────────────────
+let S = {
+  session:  null,
+  profile:  null,
+  tab:      'dashboard',
+  modal:    null,
+  form:     {},
+  profiles: [],   // all staff profiles for assignee dropdown
+  support:  [],
+  installs: [],
+  loading:  true,
+  saving:   false,
+  fStatus:  'all',
+  fType:    'all',
+  fSearch:  '',
+};
+
+// ── HELPERS ──────────────────────────────────────────────
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function g(id){ const e=document.getElementById(id); return e?e.value:''; }
+function today(){ return new Date().toISOString().slice(0,10); }
+
+function statusBadge(s){
+  const m={pending:'b-pending',inprogress:'b-inprogress',done:'b-done',cancelled:'b-cancelled'};
+  const l={pending:'Pending',inprogress:'In Progress',done:'Completed',cancelled:'Cancelled'};
+  return `<span class="badge ${m[s]||'b-cancelled'}">${l[s]||s}</span>`;
+}
+function priColor(p){ return p==='high'?'c-red':p==='medium'?'c-amber':''; }
+
+function techName(id){
+  if(!id) return 'Unassigned';
+  const p = S.profiles.find(x=>x.id===id);
+  return p ? p.name : 'Unknown';
+}
+
+function toast(msg, type='success'){
+  const t=document.getElementById('toasts');
+  const d=document.createElement('div');
+  d.className=`toast ${type}`;
+  d.innerHTML=`<i class="ti ti-${type==='success'?'circle-check':'alert-circle'}"></i>${esc(msg)}`;
+  t.appendChild(d);
+  setTimeout(()=>d.remove(), 3000);
+}
+
+// ── DATA LOADING ─────────────────────────────────────────
+async function loadAll(){
+  if(!isConfigured){ S.loading=false; render(); return; }
+  try {
+    const [{ data: sp }, { data: ins }, { data: prof }] = await Promise.all([
+      sb.from('support_tickets').select('*').order('created_at', { ascending: false }),
+      sb.from('installations').select('*').order('date', { ascending: true }),
+      sb.from('profiles').select('*'),
+    ]);
+    S.support  = sp    || [];
+    S.installs = ins   || [];
+    S.profiles = prof  || [];
+  } catch(e) { console.error(e); }
+  S.loading = false;
+  render();
+}
+
+// ── REALTIME ─────────────────────────────────────────────
+function subscribeRealtime(){
+  sb.channel('tracker-live')
+    .on('postgres_changes',{ event:'*', schema:'public', table:'support_tickets' }, () => loadAll())
+    .on('postgres_changes',{ event:'*', schema:'public', table:'installations'   }, () => loadAll())
+    .subscribe();
+}
+
+// ── AUTH ─────────────────────────────────────────────────
+async function init(){
+  if(!isConfigured){ render(); return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if(session){
+    S.session = session;
+    await loadProfile(session.user.id);
+    await loadAll();
+    subscribeRealtime();
+  } else {
+    S.loading = false;
+    render();
+  }
+  sb.auth.onAuthStateChange(async (_event, session) => {
+    S.session = session;
+    if(session){
+      await loadProfile(session.user.id);
+      await loadAll();
+      subscribeRealtime();
+    } else {
+      S.profile = null;
+      S.support = [];
+      S.installs = [];
+      render();
+    }
+  });
+}
+
+async function loadProfile(uid){
+  const { data } = await sb.from('profiles').select('*').eq('id', uid).single();
+  S.profile = data;
+}
+
+async function doLogin(){
+  const email=g('fu'), pass=g('fp');
+  if(!email||!pass){ S.loginErr='Enter email and password.'; render(); return; }
+  S.loginErr=null; S.loginLoading=true; render();
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  S.loginLoading=false;
+  if(error){ S.loginErr=error.message; render(); }
+}
+
+async function doLogout(){
+  await sb.auth.signOut();
+  S.session=null; S.profile=null; S.tab='dashboard';
+  render();
+}
+
+// ── CRUD ─────────────────────────────────────────────────
+async function setStatus(table, id, status){
+  const { error } = await sb.from(table).update({ status }).eq('id', id);
+  if(error) toast('Update failed: '+error.message, 'error');
+  else toast('Status updated');
+}
+
+async function del(table, id){
+  if(!confirm('Delete this item?')) return;
+  const { error } = await sb.from(table).delete().eq('id', id);
+  if(error) toast('Delete failed: '+error.message, 'error');
+  else toast('Deleted');
+}
+
+async function saveTicket(){
+  const f=S.form;
+  const title=g('f-title'), customer=g('f-customer');
+  if(!title||!customer){ alert('Title and customer name required.'); return; }
+  S.saving=true; render();
+
+  const rec = {
+    title, customer,
+    address:     g('f-address'),
+    type:        g('f-type')     || 'Connectivity',
+    priority:    g('f-priority') || 'medium',
+    status:      g('f-status')   || 'pending',
+    assignee_id: g('f-assignee') || null,
+    date:        today(),
+    note:        g('f-note'),
+    created_by:  S.session?.user?.id || null,
+  };
+
+  let error;
+  if(f.id){ ({ error } = await sb.from('support_tickets').update(rec).eq('id', f.id)); }
+  else     { ({ error } = await sb.from('support_tickets').insert(rec)); }
+
+  S.saving=false; S.modal=null;
+  if(error) toast('Save failed: '+error.message, 'error');
+  else toast(f.id ? 'Ticket updated' : 'Ticket created');
+  await loadAll();
+}
+
+async function saveInstall(){
+  const f=S.form;
+  const customer=g('f-customer'), address=g('f-address');
+  if(!customer||!address){ alert('Customer name and address required.'); return; }
+  S.saving=true; render();
+
+  const rec = {
+    customer, address,
+    package:     g('f-package')  || PACKAGES[0],
+    date:        g('f-date')     || today(),
+    time:        g('f-time')     || '09:00',
+    status:      g('f-status')   || 'pending',
+    assignee_id: g('f-assignee') || null,
+    note:        g('f-note'),
+    created_by:  S.session?.user?.id || null,
+  };
+
+  let error;
+  if(f.id){ ({ error } = await sb.from('installations').update(rec).eq('id', f.id)); }
+  else     { ({ error } = await sb.from('installations').insert(rec)); }
+
+  S.saving=false; S.modal=null;
+  if(error) toast('Save failed: '+error.message, 'error');
+  else toast(f.id ? 'Installation updated' : 'Installation scheduled');
+  await loadAll();
+}
+
+// ── UI ACTIONS ───────────────────────────────────────────
+function setTab(t){ S.tab=t; S.fStatus='all'; S.fType='all'; S.fSearch=''; S.modal=null; render(); }
+function openModal(type){ S.modal=type; S.form={date:today()}; render(); }
+function openEdit(list,id){
+  const item=(list==='support'?S.support:S.installs).find(x=>x.id===id);
+  if(!item) return;
+  S.modal=list==='support'?'support-edit':'install-edit';
+  S.form={...item, assignee: item.assignee_id};
+  render();
+}
+
+// ── RENDER ───────────────────────────────────────────────
+function render(){
+  document.getElementById('app').innerHTML =
+    !isConfigured ? renderSetupBanner() + (S.session ? renderApp() : renderLogin()) :
+    S.loading      ? renderSpinner() :
+    !S.session     ? renderLogin()   : renderApp();
+}
+
+function renderSetupBanner(){
+  return `<div class="cfg-banner">
+    ⚠️ <strong>Setup required:</strong> Open <code>index.html</code> and fill in your
+    <a href="https://supabase.com" target="_blank">Supabase</a> URL and Key. See <strong>DEPLOY.md</strong> for instructions.
+  </div>`;
+}
+
+function renderSpinner(){
+  return `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--hint)">
+    <span class="spin"><i class="ti ti-loader-2" style="font-size:28px"></i></span>
+  </div>`;
+}
+
+function renderLogin(){
+  return `
+  <div class="login-page">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-icon"><i class="ti ti-wifi"></i></div>
+        <div><div class="brand-name">TechDesk ISP</div><div class="brand-sub">Operations Tracker</div></div>
+      </div>
+      <div class="login-h">Sign in</div>
+      <div class="login-s">Technology Department Portal</div>
+      ${S.loginErr?`<div class="err"><i class="ti ti-alert-circle"></i>${esc(S.loginErr)}</div>`:''}
+      <div class="field"><label>Email address</label><input id="fu" type="email" placeholder="you@yourcompany.com" autocomplete="email"></div>
+      <div class="field"><label>Password</label><input id="fp" type="password" placeholder="Your password" autocomplete="current-password"></div>
+      <button class="btn-primary" onclick="doLogin()" ${S.loginLoading?'disabled':''}>
+        ${S.loginLoading?'<span class="spin"><i class="ti ti-loader-2"></i></span> Signing in...':'Sign in &rarr;'}
+      </button>
+      <div class="info-box">
+        <strong>New staff?</strong> Ask your admin to create your account in the Supabase dashboard (Authentication → Users → Invite User), then use the email link to set your password.
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderApp(){
+  const sp=S.support, ins=S.installs;
+  const pSp=sp.filter(x=>x.status==='pending').length;
+  const pIns=ins.filter(x=>x.status==='pending').length;
+  const ipSp=sp.filter(x=>x.status==='inprogress').length;
+  const ipIns=ins.filter(x=>x.status==='inprogress').length;
+
+  let body='';
+  if(S.tab==='dashboard') body=renderDash();
+  else if(S.tab==='support')  body=renderSupport();
+  else if(S.tab==='installs') body=renderInstalls();
+
+  return `
+  <div class="topbar">
+    <div class="tb-brand">
+      <div class="tb-icon"><i class="ti ti-wifi"></i></div>
+      <div class="tb-name">TechDesk ISP</div>
+    </div>
+    <div class="tb-right">
+      <span class="live-dot" title="Live sync active"></span>
+      <div class="user-chip">
+        <i class="ti ti-user-circle" style="font-size:16px"></i>
+        ${esc(S.profile?.name||S.session?.user?.email||'User')}
+        <span class="user-role">&middot; ${esc(S.profile?.role||'Staff')}</span>
+      </div>
+      <button class="btn-sm" onclick="doLogout()"><i class="ti ti-logout"></i> Sign out</button>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-item ${S.tab==='dashboard'?'active':''}" onclick="setTab('dashboard')"><i class="ti ti-layout-dashboard"></i> Dashboard</div>
+    <div class="nav-item ${S.tab==='support'?'active':''}"   onclick="setTab('support')"><i class="ti ti-headset"></i> Support ${pSp+ipSp>0?`<span class="n-badge">${pSp+ipSp}</span>`:''}</div>
+    <div class="nav-item ${S.tab==='installs'?'active':''}"  onclick="setTab('installs')"><i class="ti ti-tool"></i> Installations ${pIns+ipIns>0?`<span class="n-badge">${pIns+ipIns}</span>`:''}</div>
+  </nav>
+  <div class="main">${body}</div>
+  ${S.modal?renderModal():''}`;
+}
+
+// ── DASHBOARD ────────────────────────────────────────────
+function renderDash(){
+  const sp=S.support, ins=S.installs;
+  const pSp=sp.filter(x=>x.status==='pending').length;
+  const pIns=ins.filter(x=>x.status==='pending').length;
+  const ipSp=sp.filter(x=>x.status==='inprogress').length;
+  const ipIns=ins.filter(x=>x.status==='inprogress').length;
+  const dSp=sp.filter(x=>x.status==='done').length;
+  const dIns=ins.filter(x=>x.status==='done').length;
+  const hi=sp.filter(x=>x.priority==='high'&&x.status!=='done').length;
+  const sPct=sp.length?Math.round(dSp/sp.length*100):0;
+  const iPct=ins.length?Math.round(dIns/ins.length*100):0;
+  const recentSp=[...sp].slice(0,4);
+  const upI=ins.filter(x=>x.status!=='done').sort((a,b)=>a.date>b.date?1:-1).slice(0,4);
+  return `
+  <div class="stats">
+    <div class="stat"><div class="stat-lbl">Pending Support</div><div class="stat-num c-orange">${pSp}</div><div class="stat-inf">${ipSp} in progress</div></div>
+    <div class="stat"><div class="stat-lbl">Pending Installs</div><div class="stat-num c-amber">${pIns}</div><div class="stat-inf">${ipIns} in progress</div></div>
+    <div class="stat"><div class="stat-lbl">Completed</div><div class="stat-num c-green">${dSp+dIns}</div><div class="stat-inf">${dSp} support, ${dIns} installs</div></div>
+    <div class="stat" style="border-left:3px solid var(--danger-txt)"><div class="stat-lbl">High Priority</div><div class="stat-num c-red">${hi}</div><div class="stat-inf">open tickets</div></div>
+  </div>
+  <div class="prog-grid">
+    <div class="prog-card"><div class="prog-lbl">Support resolution</div><div class="prog-pct c-orange">${sPct}%</div><div class="prog-bar"><div class="prog-fill pf-orange" style="width:${sPct}%"></div></div><div class="prog-sub">${dSp} of ${sp.length} resolved</div></div>
+    <div class="prog-card"><div class="prog-lbl">Installation completion</div><div class="prog-pct c-green">${iPct}%</div><div class="prog-bar"><div class="prog-fill pf-green" style="width:${iPct}%"></div></div><div class="prog-sub">${dIns} of ${ins.length} done</div></div>
+  </div>
+  <div class="ov-grid">
+    <div class="ov-card">
+      <div class="ov-title"><i class="ti ti-headset"></i> Recent support</div>
+      ${recentSp.length?recentSp.map(t=>`<div class="ov-row"><div><div class="ov-name">${esc(t.title)}</div><div class="ov-sub">${esc(t.customer)}</div></div>${statusBadge(t.status)}</div>`).join(''):'<div style="padding:1rem;text-align:center;color:var(--hint);font-size:13px">No tickets yet</div>'}
+      <button class="view-all" onclick="setTab('support')">View all support &rarr;</button>
+    </div>
+    <div class="ov-card">
+      <div class="ov-title"><i class="ti ti-calendar"></i> Upcoming installs</div>
+      ${upI.length?upI.map(t=>`<div class="ov-row"><div><div class="ov-name">${esc(t.customer)}</div><div class="ov-sub">${t.date} &bull; ${t.time}</div></div>${statusBadge(t.status)}</div>`).join(''):'<div style="padding:1rem;text-align:center;color:var(--hint);font-size:13px">No upcoming installs</div>'}
+      <button class="view-all" onclick="setTab('installs')">View all installations &rarr;</button>
+    </div>
+  </div>`;
+}
+
+// ── SUPPORT TABLE ────────────────────────────────────────
+function renderSupport(){
+  let items=[...S.support];
+  if(S.fStatus!=='all') items=items.filter(x=>x.status===S.fStatus);
+  if(S.fType  !=='all') items=items.filter(x=>x.type  ===S.fType);
+  if(S.fSearch) items=items.filter(x=>
+    x.title.toLowerCase().includes(S.fSearch.toLowerCase())||
+    x.customer.toLowerCase().includes(S.fSearch.toLowerCase()));
+  const types=[...new Set(S.support.map(x=>x.type))];
+  return `
+  <div class="toolbar">
+    <div class="tbl-l">
+      <div class="sw"><i class="ti ti-search"></i><input class="si" type="text" placeholder="Search..." value="${esc(S.fSearch)}" oninput="S.fSearch=this.value;render()"></div>
+      <select class="sel" onchange="S.fStatus=this.value;render()">
+        <option value="all">All statuses</option>
+        <option value="pending" ${S.fStatus==='pending'?'selected':''}>Pending</option>
+        <option value="inprogress" ${S.fStatus==='inprogress'?'selected':''}>In Progress</option>
+        <option value="done" ${S.fStatus==='done'?'selected':''}>Completed</option>
+        <option value="cancelled" ${S.fStatus==='cancelled'?'selected':''}>Cancelled</option>
+      </select>
+      <select class="sel" onchange="S.fType=this.value;render()">
+        <option value="all">All types</option>
+        ${types.map(t=>`<option value="${t}" ${S.fType===t?'selected':''}>${t}</option>`).join('')}
+      </select>
+    </div>
+    <button class="btn-add" onclick="openModal('support')"><i class="ti ti-plus"></i> New ticket</button>
+  </div>
+  <div class="tbl-wrap">
+    ${items.length===0?`<div class="empty"><i class="ti ti-circle-check"></i><p>No tickets found</p></div>`:`
+    <table>
+      <thead><tr><th>Ticket / Customer</th><th class="hide-sm">Type</th><th>Priority</th><th>Status</th><th class="hide-sm">Assignee</th><th>Actions</th></tr></thead>
+      <tbody>${items.map(t=>`<tr>
+        <td><div class="cn">${esc(t.title)}</div><div class="cs">${esc(t.customer)}</div><div class="cs">${esc(t.address||'')}</div></td>
+        <td class="hide-sm"><span class="tag">${esc(t.type||'')}</span></td>
+        <td><span class="${priColor(t.priority)}" style="font-weight:500;font-size:12px">${(t.priority||'').charAt(0).toUpperCase()+(t.priority||'').slice(1)}</span></td>
+        <td>${statusBadge(t.status)}</td>
+        <td class="hide-sm" style="font-size:12px;color:var(--muted)">${esc(techName(t.assignee_id))}</td>
+        <td><div class="acts">
+          ${t.status!=='done'?`<button class="btn-a btn-done" onclick="setStatus('support_tickets','${t.id}','done')"><i class="ti ti-check"></i> Done</button>`:''}
+          ${t.status==='pending'?`<button class="btn-a" onclick="setStatus('support_tickets','${t.id}','inprogress')" title="Start"><i class="ti ti-player-play"></i></button>`:''}
+          <button class="btn-a" onclick="openEdit('support','${t.id}')" title="Edit"><i class="ti ti-edit"></i></button>
+          <button class="btn-a btn-del" onclick="del('support_tickets','${t.id}')" title="Delete"><i class="ti ti-trash"></i></button>
+        </div></td>
+      </tr>`).join('')}</tbody>
+    </table>`}
+  </div>`;
+}
+
+// ── INSTALLS TABLE ───────────────────────────────────────
+function renderInstalls(){
+  let items=[...S.installs];
+  if(S.fStatus!=='all') items=items.filter(x=>x.status===S.fStatus);
+  if(S.fSearch) items=items.filter(x=>
+    x.customer.toLowerCase().includes(S.fSearch.toLowerCase())||
+    x.address.toLowerCase().includes(S.fSearch.toLowerCase()));
+  items.sort((a,b)=>a.date>b.date?1:-1);
+  return `
+  <div class="toolbar">
+    <div class="tbl-l">
+      <div class="sw"><i class="ti ti-search"></i><input class="si" type="text" placeholder="Search..." value="${esc(S.fSearch)}" oninput="S.fSearch=this.value;render()"></div>
+      <select class="sel" onchange="S.fStatus=this.value;render()">
+        <option value="all">All statuses</option>
+        <option value="pending" ${S.fStatus==='pending'?'selected':''}>Pending</option>
+        <option value="inprogress" ${S.fStatus==='inprogress'?'selected':''}>In Progress</option>
+        <option value="done" ${S.fStatus==='done'?'selected':''}>Completed</option>
+      </select>
+    </div>
+    <button class="btn-add" onclick="openModal('install')"><i class="ti ti-plus"></i> Schedule install</button>
+  </div>
+  <div class="tbl-wrap">
+    ${items.length===0?`<div class="empty"><i class="ti ti-circle-check"></i><p>No installations found</p></div>`:`
+    <table>
+      <thead><tr><th>Customer / Address</th><th class="hide-sm">Package</th><th>Date &amp; Time</th><th>Status</th><th class="hide-sm">Technician</th><th>Actions</th></tr></thead>
+      <tbody>${items.map(t=>`<tr>
+        <td><div class="cn">${esc(t.customer)}</div><div class="cs">${esc(t.address||'')}</div></td>
+        <td class="hide-sm"><span class="tag">${esc(t.package||'')}</span></td>
+        <td style="font-size:12px">${esc(t.date||'')}<br><span style="color:var(--muted)">${esc(t.time||'')}</span></td>
+        <td>${statusBadge(t.status)}</td>
+        <td class="hide-sm" style="font-size:12px;color:var(--muted)">${esc(techName(t.assignee_id))}</td>
+        <td><div class="acts">
+          ${t.status!=='done'?`<button class="btn-a btn-done" onclick="setStatus('installations','${t.id}','done')"><i class="ti ti-check"></i> Done</button>`:''}
+          ${t.status==='pending'?`<button class="btn-a" onclick="setStatus('installations','${t.id}','inprogress')" title="Start"><i class="ti ti-player-play"></i></button>`:''}
+          <button class="btn-a" onclick="openEdit('installs','${t.id}')" title="Edit"><i class="ti ti-edit"></i></button>
+          <button class="btn-a btn-del" onclick="del('installations','${t.id}')" title="Delete"><i class="ti ti-trash"></i></button>
+        </div></td>
+      </tr>`).join('')}</tbody>
+    </table>`}
+  </div>`;
+}
+
+// ── MODAL ────────────────────────────────────────────────
+function renderModal(){
+  const m=S.modal, f=S.form, editing=!!f.id;
+  const techs=S.profiles;
+  const dis=S.saving?'disabled':'';
+
+  if(m==='support'||m==='support-edit') return `
+  <div class="modal-overlay" onclick="if(event.target===this){S.modal=null;render()}">
+  <div class="modal-box">
+    <div class="modal-hdr"><div class="modal-ttl">${editing?'Edit ticket':'New support ticket'}</div><button class="modal-x" onclick="S.modal=null;render()">&#x2715;</button></div>
+    <div class="field"><label>Issue title *</label><input id="f-title" type="text" value="${esc(f.title||'')}"></div>
+    <div class="field"><label>Customer name *</label><input id="f-customer" type="text" value="${esc(f.customer||'')}"></div>
+    <div class="field"><label>Address</label><input id="f-address" type="text" value="${esc(f.address||'')}"></div>
+    <div class="row-2">
+      <div class="field"><label>Issue type</label><select id="f-type">${TYPES.map(t=>`<option ${f.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label>Priority</label><select id="f-priority">
+        <option value="high"   ${f.priority==='high'?'selected':''}>High</option>
+        <option value="medium" ${!f.priority||f.priority==='medium'?'selected':''}>Medium</option>
+        <option value="low"    ${f.priority==='low'?'selected':''}>Low</option>
+      </select></div>
+    </div>
+    <div class="row-2">
+      <div class="field"><label>Assign to</label><select id="f-assignee">
+        <option value="">Unassigned</option>
+        ${techs.map(u=>`<option value="${u.id}" ${(f.assignee||f.assignee_id)===u.id?'selected':''}>${esc(u.name)} (${esc(u.role)})</option>`).join('')}
+      </select></div>
+      <div class="field"><label>Status</label><select id="f-status">
+        <option value="pending"    ${!f.status||f.status==='pending'?'selected':''}>Pending</option>
+        <option value="inprogress" ${f.status==='inprogress'?'selected':''}>In Progress</option>
+        <option value="done"       ${f.status==='done'?'selected':''}>Completed</option>
+        <option value="cancelled"  ${f.status==='cancelled'?'selected':''}>Cancelled</option>
+      </select></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea id="f-note">${esc(f.note||'')}</textarea></div>
+    <div class="modal-ftr">
+      <button class="btn-cancel" onclick="S.modal=null;render()">Cancel</button>
+      <button class="btn-save" onclick="saveTicket()" ${dis}>${S.saving?'Saving...':'Save ticket'}</button>
+    </div>
+  </div></div>`;
+
+  if(m==='install'||m==='install-edit') return `
+  <div class="modal-overlay" onclick="if(event.target===this){S.modal=null;render()}">
+  <div class="modal-box">
+    <div class="modal-hdr"><div class="modal-ttl">${editing?'Edit installation':'Schedule installation'}</div><button class="modal-x" onclick="S.modal=null;render()">&#x2715;</button></div>
+    <div class="field"><label>Customer name *</label><input id="f-customer" type="text" value="${esc(f.customer||'')}"></div>
+    <div class="field"><label>Address *</label><input id="f-address" type="text" value="${esc(f.address||'')}"></div>
+    <div class="row-2">
+      <div class="field"><label>Date *</label><input id="f-date" type="date" value="${esc(f.date||today())}"></div>
+      <div class="field"><label>Time</label><input id="f-time" type="time" value="${esc(f.time||'09:00')}"></div>
+    </div>
+    <div class="field"><label>Package</label><select id="f-package">${PACKAGES.map(p=>`<option ${f.package===p?'selected':''}>${p}</option>`).join('')}</select></div>
+    <div class="row-2">
+      <div class="field"><label>Assign to</label><select id="f-assignee">
+        <option value="">Unassigned</option>
+        ${techs.map(u=>`<option value="${u.id}" ${(f.assignee||f.assignee_id)===u.id?'selected':''}>${esc(u.name)} (${esc(u.role)})</option>`).join('')}
+      </select></div>
+      <div class="field"><label>Status</label><select id="f-status">
+        <option value="pending"    ${!f.status||f.status==='pending'?'selected':''}>Pending</option>
+        <option value="inprogress" ${f.status==='inprogress'?'selected':''}>In Progress</option>
+        <option value="done"       ${f.status==='done'?'selected':''}>Completed</option>
+        <option value="cancelled"  ${f.status==='cancelled'?'selected':''}>Cancelled</option>
+      </select></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea id="f-note">${esc(f.note||'')}</textarea></div>
+    <div class="modal-ftr">
+      <button class="btn-cancel" onclick="S.modal=null;render()">Cancel</button>
+      <button class="btn-save" onclick="saveInstall()" ${dis}>${S.saving?'Saving...':'Save installation'}</button>
+    </div>
+  </div></div>`;
+  return '';
+}
+
+document.addEventListener('keydown', e => {
+  if(e.key==='Enter' && !S.session) doLogin();
+  if(e.key==='Escape' && S.modal)  { S.modal=null; render(); }
+});
+
+init();
+</script>
+</body>
+</html>
